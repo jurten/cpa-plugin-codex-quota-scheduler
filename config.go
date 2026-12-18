@@ -29,6 +29,7 @@ type MonthlyMode string
 type FallbackMode string
 
 type Config struct {
+	ClaudeBackground     bool `json:"-"`
 	HandleEnabled        bool
 	QuotaRefreshInterval time.Duration
 	// StaleAfter classifies cache age and permits pick-time recovery. It does
@@ -111,6 +112,7 @@ type registrationCapabilities struct {
 }
 
 type rawConfig struct {
+	ClaudeBackground                bool   `yaml:"claude_background"`
 	HandleEnabled                   *bool  `yaml:"handle_enabled"`
 	QuotaRefreshInterval            string `yaml:"quota_refresh_interval"`
 	StaleAfter                      string `yaml:"stale_after"`
@@ -269,6 +271,7 @@ func DecodeConfig(raw []byte) (Config, error) {
 	if decoded.HandleEnabled != nil {
 		cfg.HandleEnabled = *decoded.HandleEnabled
 	}
+	cfg.ClaudeBackground = decoded.ClaudeBackground
 	if decoded.QuotaRefreshInterval != "" {
 		d, err := time.ParseDuration(decoded.QuotaRefreshInterval)
 		if err != nil {

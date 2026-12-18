@@ -70,19 +70,23 @@ func (cache *claudeQuotaCache) observe(record pluginapi.UsageRecord, now time.Ti
 	if short == nil && weekly == nil {
 		return
 	}
+	cache.update(record.AuthID, short, weekly, now)
+}
+
+func (cache *claudeQuotaCache) update(id string, short, weekly *QuotaWindow, now time.Time) {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	if cache.accounts == nil {
 		cache.accounts = make(map[string]claudeQuota)
 	}
-	entry := cache.accounts[record.AuthID]
+	entry := cache.accounts[id]
 	if short != nil {
 		entry.short = short
 	}
 	if weekly != nil {
 		entry.weekly = claudeWindow{weekly, now}
 	}
-	cache.accounts[record.AuthID] = entry
+	cache.accounts[id] = entry
 }
 
 func (cache *claudeQuotaCache) pick(req pluginapi.SchedulerPickRequest, cfg Config, now time.Time) pluginapi.SchedulerPickResponse {

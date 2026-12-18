@@ -104,10 +104,12 @@ func configure(raw []byte) error {
 	}
 	disk, loadedDisk, err := loadUserDataWithMigration(semanticStatePaths(defaultStatePath()), OSFileHooks(), nil)
 	if err == nil && loadedDisk {
+		disk.Config.ClaudeBackground = cfg.ClaudeBackground
 		cfg = disk.Config
 	} else {
 		disk = PluginDiskState{Config: cfg}
 	}
+	claudeMonitor.stop()
 	currentConfig.Store(cfg)
 	claudeQuotas.clear()
 	globalState.ReplaceConfig(cfg)
@@ -372,6 +374,9 @@ func startGlobalRefresher() {
 		return
 	}
 	refresher.Start()
+	if globalState.Config().ClaudeBackground {
+		claudeMonitor.start(refresher.host, globalState, &claudeQuotas)
+	}
 	if globalState.Config().RefreshOnStartup {
 		refresher.RefreshSoon()
 	}

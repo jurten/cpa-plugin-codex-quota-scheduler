@@ -22,6 +22,7 @@ var managementRefreshOneSoon = func(authID string) {}
 var managementProvisionalRiskChanged = func(bool) {}
 
 type StatusPayload struct {
+	Claude                *claudePollStatus      `json:"claude_monitor,omitempty"`
 	PluginID              string                 `json:"plugin_id"`
 	GeneratedAt           time.Time              `json:"generated_at"`
 	Shell                 bool                   `json:"shell,omitempty"`
@@ -1092,6 +1093,7 @@ func handleStatusRequest(store *PluginState, req pluginapi.ManagementRequest, no
 		payload = buildCurrentStatusPayloadWithLifecycle(store, now, *lifecycles[0])
 	}
 	if req.Query.Get("format") == "json" {
+		payload.Claude = claudeMonitor.snapshot()
 		return jsonManagementResponse(http.StatusOK, payload)
 	}
 	return pluginapi.ManagementResponse{
@@ -1412,4 +1414,3 @@ func formatTime(t time.Time) string {
 	}
 	return t.UTC().Format(time.RFC3339)
 }
-

@@ -11,8 +11,8 @@ order alone.
 
 This build also handles Claude-only candidate sets. It learns from the
 Anthropic unified 5h and 7d utilization, status and reset response headers
-delivered through CPA usage feedback. It never polls Claude or stores its
-credentials. The in-memory observations reset on restart or reconfiguration.
+delivered through CPA usage feedback. In-memory observations reset on
+restart or reconfiguration.
 
 With handling and usage feedback enabled, fresh weekly observations rank
 eligible accounts by CPA priority, then remaining percentage per hour until
@@ -22,7 +22,17 @@ until each has served traffic. Explicitly exhausted shared windows exclude
 an account until reset, even if other signals are stale. If all eligible
 accounts are exhausted, the scheduler rejects the request with HTTP 429.
 Model-specific limits and overage allowances are not inferred. The management
-roster, background refresh, probes and credential management remain Codex-only.
+roster, probes and credential management remain Codex-only.
+
+Set `plugins.configs.codex-quota-scheduler.claude_background: true` to
+opt into Claude OAuth monitoring. It is off by default. With handling and
+usage feedback enabled, the worker polls immediately and then at the shared
+quota refresh interval (30 minutes by default, minimum one minute).
+It reads eligible file-backed Claude access tokens via CPA, using the host
+HTTP transport only for GET https://api.anthropic.com/api/oauth/usage.
+It never saves or refreshes Claude credentials. Failed reads retain earlier
+observations. The authenticated JSON status endpoint includes aggregate
+`claude_monitor` counts and the last check time, not names or raw responses.
 
 ## What's New
 
