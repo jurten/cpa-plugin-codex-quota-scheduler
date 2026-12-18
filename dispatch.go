@@ -15,6 +15,7 @@ import (
 
 var (
 	currentConfig          atomic.Value
+	claudeQuotas           claudeQuotaCache
 	globalState            = NewPluginState(DefaultConfig())
 	globalTrials           = NewTrialRegistry()
 	globalEvidenceIntents  = make(chan EvidenceIntent, 64)
@@ -108,6 +109,7 @@ func configure(raw []byte) error {
 		disk = PluginDiskState{Config: cfg}
 	}
 	currentConfig.Store(cfg)
+	claudeQuotas.clear()
 	globalState.ReplaceConfig(cfg)
 	globalState.SetAnnotations(AnnotationState{Accounts: disk.Accounts, Groups: disk.Groups})
 	startEvidenceConsumer()
@@ -142,7 +144,11 @@ func handleSchedulerPick(raw []byte) ([]byte, error) {
 			return nil, err
 		}
 	}
-	decision := schedulerPickPublished(req, time.Now())
+	now := time.Now()
+	if req.Provider == "claude" || (req.Provider == "" && len(req.Providers) == 1 && req.Providers[0] == "claude") {
+		return okEnvelope(claudeQuotas.pick(req, globalState.Config(), now))
+	}
+	decision := schedulerPickPublished(req, now)
 	return okEnvelope(pluginapi.SchedulerPickResponse{
 		AuthID:          decision.AuthID,
 		DelegateBuiltin: decision.DelegateBuiltin,
@@ -228,6 +234,12 @@ func handleUsageHandle(raw []byte) ([]byte, error) {
 		}
 	}
 	now := time.Now()
+	if record.Provider == "claude" {
+		if globalState.Config().EnableUsageFeedback {
+			claudeQuotas.observe(record, now)
+		}
+		return okEnvelope(map[string]any{})
+	}
 	refresherMu.Lock()
 	rosterController := globalRosterController
 	refresherMu.Unlock()

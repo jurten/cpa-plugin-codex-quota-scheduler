@@ -7,6 +7,23 @@ provides a quota-aware, optimized Fill First scheduler for Codex accounts, so
 CPA selects accounts by real usability instead of relying on a static account
 order alone.
 
+## Local Claude support (CLIProxyAPI 8.1.29)
+
+This build also handles Claude-only candidate sets. It learns from the
+Anthropic unified 5h and 7d utilization, status and reset response headers
+delivered through CPA usage feedback. It never polls Claude or stores its
+credentials. The in-memory observations reset on restart or reconfiguration.
+
+With handling and usage feedback enabled, fresh weekly observations rank
+eligible accounts by CPA priority, then remaining percentage per hour until
+reset (30-minute floor), then earlier reset. Missing or stale weekly data
+delegates selection to CPA. A fill-first setup may not observe every account
+until each has served traffic. Explicitly exhausted shared windows exclude
+an account until reset, even if other signals are stale. If all eligible
+accounts are exhausted, the scheduler rejects the request with HTTP 429.
+Model-specific limits and overage allowances are not inferred. The management
+roster, background refresh, probes and credential management remain Codex-only.
+
 ## What's New
 
 v0.4.1 fixes subpath deployments and the preflight version parsing.
