@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Codex 额度调度器</title>
+<title>Codex Quota Scheduler</title>
 <style>
 /* ====================================================================
    CODEX QUOTA SCHEDULER — DESIGN SYSTEM / SINGLE FILE / NO CDN
@@ -358,10 +358,10 @@ const SORTED_INLINE_TRANSLATIONS=[...INLINE_TRANSLATIONS].sort((left,right)=>rig
 function translateInlineText(text){if(!text)return text;for(const pair of SORTED_INLINE_TRANSLATIONS){if(text===pair[0])return pair[1];else if(text.startsWith(pair[0]))return pair[1]+text.slice(pair[0].length)}return text}
 function localizedLogMessage(log){const key='log.'+(log.event||'');if(TRANSLATIONS.en[key])return TRANSLATIONS.en[key];if(state.lang==='zh-CN')return log.message||TRANSLATIONS.en[key]||'';return translateInlineText(log.message||'')}
 function dateLocale(){return state.lang==='en'?'en-US':'zh-CN'}
-function storedLocale(){try{const value=window.localStorage.getItem(LOCALE_STORAGE_KEY);return value===null?'':value}catch(error){return ''}}
-function parentLocale(){try{const lang=window.parent.document.documentElement.lang;if(!lang)return '';return lang.toLowerCase().startsWith('zh')?'zh-CN':'en'}catch(error){return ''}}
-function detectLocale(){return storedLocale()||parentLocale()||(navigator.language||'').toLowerCase().startsWith('zh')?'zh-CN':'en'}
-function watchParentLocale(){try{const observer=new MutationObserver(()=>{const next=parentLocale();if(next&&next!==state.lang){state.lang=next;try{window.localStorage.removeItem(LOCALE_STORAGE_KEY)}catch(error){}renderKeepScroll()}});observer.observe(window.parent.document.documentElement,{attributes:true,attributeFilter:['lang']})}catch(error){}}
+function storedLocale(){try{const value=window.localStorage.getItem(LOCALE_STORAGE_KEY);return value==='en'||value==='zh-CN'?value:''}catch(error){return ''}}
+function parentLocale(){try{if(window.parent===window)return '';const lang=window.parent.document.documentElement.lang;if(!lang)return '';return lang.toLowerCase().startsWith('zh')?'zh-CN':'en'}catch(error){return ''}}
+function detectLocale(){return storedLocale()||parentLocale()||((navigator.language||'').toLowerCase().startsWith('zh')?'zh-CN':'en')}
+function watchParentLocale(){try{if(window.parent===window)return;const observer=new MutationObserver(()=>{const next=parentLocale();if(next&&next!==state.lang){state.lang=next;try{window.localStorage.removeItem(LOCALE_STORAGE_KEY)}catch(error){}renderKeepScroll()}});observer.observe(window.parent.document.documentElement,{attributes:true,attributeFilter:['lang']})}catch(error){}}
 /* ---- state ---- */
 const state={
  lang:'zh-CN',loaded:false,route:'overview',
@@ -626,7 +626,8 @@ function renderRetry(){
 function getRoute(){const route=location.hash.replace('#','');return ['overview','logs','settings','retry'].includes(route)?route:'overview';}
 function renderNotLoaded(){return `<div class="not-loaded"><div class="panel empty" style="width:min(520px,100%);padding:35px"><div class="empty-icon">${ic('lock',24)}</div><h3>${tr('连接至 CPA 管理中心','Connect to CPA management')}</h3><p>${tr('在左侧输入管理密钥并点击「加载数据」。密钥只用于访问 CPA 管理接口，不会发送到其他地方。','Enter your admin key in the sidebar and click Load data. The key is only used for the CPA management API.')}</p><div style="margin-top:17px">${button('load',tr('加载数据','Load data'),'btn-primary')}</div></div></div>`;}
 function render(){
- state.route=getRoute();document.documentElement.lang=state.lang==='en'?'en':'zh-CN';
+ state.route=getRoute();document.documentElement.lang=state.lang;
+ document.title=tr('Codex 额度调度器','Codex Quota Scheduler');
  const content=state.loaded?({overview:renderOverview,logs:renderLogs,settings:renderSettings,retry:renderRetry}[state.route]||renderOverview)():renderNotLoaded();
  document.getElementById('app').innerHTML=`<div class="app-shell">${renderSidebar()}<main id="main" class="workspace" tabindex="-1">${content}</main></div>`;
 }
