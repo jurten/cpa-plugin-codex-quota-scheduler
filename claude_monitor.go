@@ -162,6 +162,6 @@ func refreshClaude(ctx context.Context, host HostClient, cache *claudeQuotaCache
 	if short == nil && week == nil {
 		return false
 	}
-	cache.update(file.ID, short, week, now)
+	cache.update(file.ID, file.AuthIndex, short, week, now)
 	return true
 }

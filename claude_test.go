@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,5 +86,35 @@ func TestClaudeHeaderValidation(t *testing.T) {
 	headers.Set("Anthropic-Ratelimit-Unified-7d-Reset", now.Add(-time.Hour).Format(time.RFC3339))
 	if readClaudeWindow(headers, "7d", now) != nil {
 		t.Fatal("accepted expired reset")
+	}
+}
+
+func TestClaudeStatusAccountsArePrivateAndCurrent(t *testing.T) {
+	now := time.Now().UTC()
+	used := func(v float64) *float64 { return &v }
+	var cache claudeQuotaCache
+	cache.update("person@example.com.json", "idx-b",
+		&QuotaWindow{Kind: WindowFiveHour, UsedPercent: used(40), ResetAt: now.Add(time.Hour)},
+		&QuotaWindow{Kind: WindowWeekly, UsedPercent: used(100), ResetAt: now.Add(48 * time.Hour)}, now)
+	cache.update("old@example.com.json", "idx-a",
+		&QuotaWindow{Kind: WindowFiveHour, UsedPercent: used(90), ResetAt: now.Add(-time.Minute)}, nil, now)
+	cache.update("no-index@example.com.json", "", &QuotaWindow{Kind: WindowFiveHour, UsedPercent: used(10), ResetAt: now.Add(time.Hour)}, nil, now)
+
+	got := cache.status(now)
+	if len(got) != 2 || got[0].AuthIndex != "idx-a" || got[1].AuthIndex != "idx-b" {
+		t.Fatalf("unexpected accounts: %+v", got)
+	}
+	if !got[0].FiveHour.Missing {
+		t.Fatalf("expired window should be missing: %+v", got[0].FiveHour)
+	}
+	if got[1].FiveHour.RemainingPercent != 60 || !got[1].LongWindow.Exhausted {
+		t.Fatalf("unexpected windows: %+v", got[1])
+	}
+	body, err := json.Marshal(StatusPayload{ClaudeAccounts: got})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "example.com") {
+		t.Fatalf("status leaked an account identifier: %s", body)
 	}
 }

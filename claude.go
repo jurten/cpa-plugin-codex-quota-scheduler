@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,8 +18,19 @@ type claudeWindow struct {
 }
 
 type claudeQuota struct {
-	short  *QuotaWindow
-	weekly claudeWindow
+	index    string
+	short    *QuotaWindow
+	weekly   claudeWindow
+	observed time.Time
+}
+
+// ClaudeStatusAccount is the per-account Claude reading exposed by /status.
+// It is keyed by the opaque runtime auth index so no file name or email leaves the plugin.
+type ClaudeStatusAccount struct {
+	AuthIndex  string       `json:"auth_index"`
+	ObservedAt time.Time    `json:"observed_at"`
+	FiveHour   StatusWindow `json:"five_hour"`
+	LongWindow StatusWindow `json:"long_window"`
 }
 
 type claudeQuotaCache struct {
@@ -70,16 +82,20 @@ func (cache *claudeQuotaCache) observe(record pluginapi.UsageRecord, now time.Ti
 	if short == nil && weekly == nil {
 		return
 	}
-	cache.update(record.AuthID, short, weekly, now)
+	cache.update(record.AuthID, record.AuthIndex, short, weekly, now)
 }
 
-func (cache *claudeQuotaCache) update(id string, short, weekly *QuotaWindow, now time.Time) {
+func (cache *claudeQuotaCache) update(id, index string, short, weekly *QuotaWindow, now time.Time) {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	if cache.accounts == nil {
 		cache.accounts = make(map[string]claudeQuota)
 	}
 	entry := cache.accounts[id]
+	if index != "" {
+		entry.index = index
+	}
+	entry.observed = now
 	if short != nil {
 		entry.short = short
 	}
@@ -87,6 +103,34 @@ func (cache *claudeQuotaCache) update(id string, short, weekly *QuotaWindow, now
 		entry.weekly = claudeWindow{weekly, now}
 	}
 	cache.accounts[id] = entry
+}
+
+// status returns readings for accounts with a known auth index, sorted by index.
+// Windows whose reset time has passed are reported as missing rather than stale.
+func (cache *claudeQuotaCache) status(now time.Time) []ClaudeStatusAccount {
+	cache.mu.RLock()
+	defer cache.mu.RUnlock()
+	out := make([]ClaudeStatusAccount, 0, len(cache.accounts))
+	for _, entry := range cache.accounts {
+		if entry.index == "" {
+			continue
+		}
+		out = append(out, ClaudeStatusAccount{
+			AuthIndex:  entry.index,
+			ObservedAt: entry.observed.UTC(),
+			FiveHour:   statusWindow(currentWindow(entry.short, now), "5h"),
+			LongWindow: statusWindow(currentWindow(entry.weekly.window, now), "7d"),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AuthIndex < out[j].AuthIndex })
+	return out
+}
+
+func currentWindow(window *QuotaWindow, now time.Time) *QuotaWindow {
+	if window == nil || (!window.ResetAt.IsZero() && !window.ResetAt.After(now)) {
+		return nil
+	}
+	return window
 }
 
 func (cache *claudeQuotaCache) pick(req pluginapi.SchedulerPickRequest, cfg Config, now time.Time) pluginapi.SchedulerPickResponse {

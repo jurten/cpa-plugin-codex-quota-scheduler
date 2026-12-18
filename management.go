@@ -23,6 +23,7 @@ var managementProvisionalRiskChanged = func(bool) {}
 
 type StatusPayload struct {
 	Claude                *claudePollStatus      `json:"claude_monitor,omitempty"`
+	ClaudeAccounts        []ClaudeStatusAccount  `json:"claude_accounts,omitempty"`
 	PluginID              string                 `json:"plugin_id"`
 	GeneratedAt           time.Time              `json:"generated_at"`
 	Shell                 bool                   `json:"shell,omitempty"`
@@ -1094,6 +1095,7 @@ func handleStatusRequest(store *PluginState, req pluginapi.ManagementRequest, no
 	}
 	if req.Query.Get("format") == "json" {
 		payload.Claude = claudeMonitor.snapshot()
+		payload.ClaudeAccounts = claudeQuotas.status(now)
 		return jsonManagementResponse(http.StatusOK, payload)
 	}
 	return pluginapi.ManagementResponse{
